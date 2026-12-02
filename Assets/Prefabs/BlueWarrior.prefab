@@ -13,6 +13,9 @@ GameObject:
   - component: {fileID: 6327861281415481533}
   - component: {fileID: 1670924004562307939}
   - component: {fileID: 2715700345902124344}
+  - component: {fileID: 1122705380113451467}
+  - component: {fileID: 3845306590244556709}
+  - component: {fileID: 789153320300741491}
   m_Layer: 0
   m_Name: BlueWarrior
   m_TagString: Untagged
@@ -29,7 +32,7 @@ Transform:
   m_GameObject: {fileID: 5847644159154178079}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: -89.03, y: 5.21, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -75,7 +78,7 @@ SpriteRenderer:
   m_LightmapParameters: {fileID: 0}
   m_SortingLayerID: 0
   m_SortingLayer: 0
-  m_SortingOrder: 0
+  m_SortingOrder: 5
   m_Sprite: {fileID: 7384290322352760091, guid: cf708c605f5cc7c4792dc0b1f5794298, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
@@ -165,4 +168,74 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7b9bb10b18005fe47aedd237af4cf940, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  unitRole: 1
   moveSpeed: 2
+  interactRange: 1.2
+  chopInterval: 0
+  chopDamage: 0
+--- !u!50 &1122705380113451467
+Rigidbody2D:
+  serializedVersion: 4
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5847644159154178079}
+  m_BodyType: 0
+  m_Simulated: 1
+  m_UseFullKinematicContacts: 0
+  m_UseAutoMass: 0
+  m_Mass: 1
+  m_LinearDrag: 0
+  m_AngularDrag: 0.05
+  m_GravityScale: 0
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_Interpolate: 0
+  m_SleepingMode: 1
+  m_CollisionDetection: 1
+  m_Constraints: 4
+--- !u!114 &3845306590244556709
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5847644159154178079}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 75b514f5e228ee94faefb5d8268ea87a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  team: 0
+  entityType: 1
+  unitName: Warrior
+  avatar: {fileID: 7384290322352760091, guid: 370030a8d0235ef4d825d07dc9325837, type: 3}
+  maxHealth: 150
+  damage: 25
+  armor: 0
+--- !u!114 &789153320300741491
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5847644159154178079}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c61cfd8f2d5c4bc4ab5f0155569682a2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  aggroRange: 2
+  attackRange: 1.2
+  attackCooldown: 1.2
+  chaseSpeed: 3
+  projectilePrefab: {fileID: 0}
+  firePoint: {fileID: 0}
+  animator: {fileID: 0}
+  stateParamName: State

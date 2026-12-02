@@ -1,11 +1,9 @@
-
 using UnityEngine;
 using System.Collections.Generic;
 
 public class SelectionManager : MonoBehaviour
 {
-    private List<UnitSelection> selectedUnits =
-        new List<UnitSelection>();
+    private List<UnitSelection> selectedUnits = new List<UnitSelection>();
 
     private Vector3 dragStart;
     private Vector3 dragEnd;
@@ -13,6 +11,7 @@ public class SelectionManager : MonoBehaviour
 
     public float dragThreshold = 10f;
     public float unitSpacing = 1f;
+    public HUDHealthManager hudHealthManager;
 
     void Update()
     {
@@ -29,8 +28,7 @@ public class SelectionManager : MonoBehaviour
         {
             dragEnd = Input.mousePosition;
 
-            if (Vector3.Distance(dragStart, dragEnd)
-                > dragThreshold)
+            if (Vector3.Distance(dragStart, dragEnd) > dragThreshold)
             {
                 isDragging = true;
             }
@@ -51,10 +49,10 @@ public class SelectionManager : MonoBehaviour
             isDragging = false;
         }
 
-        // Chuot phai: ra lenh di chuyen
+        // Chuot phai: ra lenh di chuyen hoac khai thac tai nguyen
         if (Input.GetMouseButtonDown(1))
         {
-            MoveSelectedUnits();
+            HandleRightClickCommand();
         }
     }
 
@@ -64,18 +62,31 @@ public class SelectionManager : MonoBehaviour
         Camera cam = Camera.main;
         if (cam == null) return;
 
-        Vector3 worldPos =
-            cam.ScreenToWorldPoint(mousePosition);
+        Vector3 worldPos = cam.ScreenToWorldPoint(mousePosition);
+        Vector2 point2D = new Vector2(worldPos.x, worldPos.y);
 
-        Collider2D hit = Physics2D.OverlapPoint(
-            new Vector2(worldPos.x, worldPos.y)
-        );
-
+        Collider2D[] hits = Physics2D.OverlapPointAll(point2D);
         UnitSelection clickedUnit = null;
+        Health clickedHealth = null;
 
-        if (hit != null)
+        foreach (Collider2D hit in hits)
         {
-            clickedUnit = hit.GetComponent<UnitSelection>();
+            // Bỏ qua vòng tròn Trigger tầm bắn của Tower để không click nhầm khi chọn lính bên trong
+            if (hit.isTrigger && hit.GetComponent<DefenseTower>() != null)
+                continue;
+
+            if (clickedUnit == null)
+                clickedUnit = hit.GetComponentInParent<UnitSelection>();
+
+            if (clickedHealth == null)
+                clickedHealth = hit.GetComponentInParent<Health>();
+        }
+
+        // Ưu tiên lấy Health của chính con lính vừa click trúng
+        if (clickedUnit != null)
+        {
+            Health unitHealth = clickedUnit.GetComponent<Health>();
+            if (unitHealth != null) clickedHealth = unitHealth;
         }
 
         bool wasOnlySelected = clickedUnit != null
@@ -87,6 +98,15 @@ public class SelectionManager : MonoBehaviour
         if (clickedUnit != null && !wasOnlySelected)
         {
             AddUnit(clickedUnit);
+        }
+
+        // Cập nhật HUD cho cả Lính lẫn Công trình
+        if (hudHealthManager != null)
+        {
+            if (clickedHealth != null && !wasOnlySelected)
+                hudHealthManager.SelectUnit(clickedHealth);
+            else
+                hudHealthManager.DeselectUnit();
         }
     }
 
@@ -100,23 +120,135 @@ public class SelectionManager : MonoBehaviour
         Camera cam = Camera.main;
         if (cam == null) return;
 
-        UnitSelection[] allUnits =
-            FindObjectsOfType<UnitSelection>();
+        UnitSelection[] allUnits = FindObjectsByType<UnitSelection>(FindObjectsSortMode.None);
 
         foreach (UnitSelection unit in allUnits)
         {
-            Vector3 screenPos =
-                cam.WorldToScreenPoint(unit.transform.position);
+            Vector3 screenPos = cam.WorldToScreenPoint(unit.transform.position);
 
-            if (screenPos.z > 0 &&
-                selectionRect.Contains(
-                    new Vector2(screenPos.x, screenPos.y)))
+            if (screenPos.z > 0 && selectionRect.Contains(new Vector2(screenPos.x, screenPos.y)))
             {
                 AddUnit(unit);
             }
         }
 
-        Debug.Log("So linh da chon: " + selectedUnits.Count);
+        // Hiển thị thông tin con lính đầu tiên trong nhóm lên HUD
+        if (hudHealthManager != null)
+        {
+            if (selectedUnits.Count > 0)
+                hudHealthManager.SelectUnit(selectedUnits[0].GetComponent<Health>());
+            else
+                hudHealthManager.DeselectUnit();
+        }
+    }
+
+    void HandleRightClickCommand()
+    {
+        if (selectedUnits.Count == 0) return;
+
+        Camera cam = Camera.main;
+        if (cam == null) return;
+
+        Vector3 mouseWorld = cam.ScreenToWorldPoint(Input.mousePosition);
+        Vector2 point2D = new Vector2(mouseWorld.x, mouseWorld.y);
+
+        Collider2D[] hits = Physics2D.OverlapPointAll(point2D);
+        TreeResource clickedTree = null;
+        GoldMineResource clickedMine = null;
+        Health clickedEnemy = null;
+
+        foreach (Collider2D hit in hits)
+        {
+            // Bỏ qua Trigger tầm bắn của Tower
+            if (hit.isTrigger && hit.GetComponent<DefenseTower>() != null)
+                continue;
+
+            if (clickedTree == null)
+                clickedTree = hit.GetComponent<TreeResource>();
+
+            if (clickedMine == null)
+                clickedMine = hit.GetComponent<GoldMineResource>();
+
+            if (clickedEnemy == null)
+            {
+                Health h = hit.GetComponentInParent<Health>();
+                if (h != null && !h.IsDead && h.team == Health.Team.Enemy)
+                {
+                    clickedEnemy = h;
+                }
+            }
+        }
+
+        // Trường hợp 1: Chuột phải vào kẻ địch -> Ra lệnh tấn công
+        if (clickedEnemy != null)
+        {
+            foreach (UnitSelection unit in selectedUnits)
+            {
+                if (unit == null) continue;
+
+                UnitCombat combat = unit.GetComponent<UnitCombat>();
+                if (combat != null)
+                {
+                    combat.CommandAttackTarget(clickedEnemy);
+                }
+                else
+                {
+                    // Pawn không có UnitCombat sẽ di chuyển tới gần
+                    unit.MoveTo(clickedEnemy.transform.position);
+                }
+            }
+            return;
+        }
+
+        // Trường hợp 2: Bấm trúng Cây còn sống
+        if (clickedTree != null && !clickedTree.IsDepleted)
+        {
+            foreach (UnitSelection unit in selectedUnits)
+            {
+                if (unit == null) continue;
+                unit.GetComponent<UnitCombat>()?.ClearCombatTarget();
+
+                if (unit.unitRole == UnitSelection.UnitRole.Pawn)
+                    unit.CommandChopTree(clickedTree);
+                else
+                    unit.MoveTo(clickedTree.transform.position);
+            }
+            return;
+        }
+
+        // Trường hợp 3: Bấm trúng Mỏ vàng đã đầy
+        if (clickedMine != null && clickedMine.IsFull)
+        {
+            foreach (UnitSelection unit in selectedUnits)
+            {
+                if (unit == null) continue;
+                unit.GetComponent<UnitCombat>()?.ClearCombatTarget();
+
+                if (unit.unitRole == UnitSelection.UnitRole.Pawn)
+                    unit.CommandCollectGold(clickedMine);
+                else
+                    unit.MoveTo(clickedMine.transform.position);
+            }
+            return;
+        }
+
+        // Trường hợp 4: Bấm xuống đất trống -> Hủy mục tiêu chiến đấu và dàn hàng di chuyển
+        for (int i = 0; i < selectedUnits.Count; i++)
+        {
+            UnitSelection unit = selectedUnits[i];
+            if (unit == null) continue;
+
+            unit.GetComponent<UnitCombat>()?.ClearCombatTarget();
+
+            float offsetX = (i - (selectedUnits.Count - 1) / 2f) * unitSpacing;
+            Vector3 destination = new Vector3(
+                mouseWorld.x + offsetX,
+                mouseWorld.y,
+                unit.transform.position.z
+            );
+
+            unit.MoveTo(destination);
+        }
     }
 
     void AddUnit(UnitSelection unit)
@@ -141,38 +273,6 @@ public class SelectionManager : MonoBehaviour
         selectedUnits.Clear();
     }
 
-    // Dieu khien ca nhom di chuyen
-    void MoveSelectedUnits()
-    {
-        if (selectedUnits.Count == 0) return;
-
-        Camera cam = Camera.main;
-        if (cam == null) return;
-
-        Vector3 mouseWorld =
-            cam.ScreenToWorldPoint(Input.mousePosition);
-
-        // Dan hang ngang de khong dung chong len nhau
-        for (int i = 0; i < selectedUnits.Count; i++)
-        {
-            UnitSelection unit = selectedUnits[i];
-
-            if (unit == null) continue;
-
-            float offsetX =
-                (i - (selectedUnits.Count - 1) / 2f)
-                * unitSpacing;
-
-            Vector3 destination = new Vector3(
-                mouseWorld.x + offsetX,
-                mouseWorld.y,
-                unit.transform.position.z
-            );
-
-            unit.MoveTo(destination);
-        }
-    }
-
     Rect GetScreenRect(Vector3 start, Vector3 end)
     {
         return Rect.MinMaxRect(
@@ -191,8 +291,7 @@ public class SelectionManager : MonoBehaviour
         Vector3 current = Input.mousePosition;
 
         float x = Mathf.Min(dragStart.x, current.x);
-        float y = Screen.height -
-            Mathf.Max(dragStart.y, current.y);
+        float y = Screen.height - Mathf.Max(dragStart.y, current.y);
 
         float width = Mathf.Abs(current.x - dragStart.x);
         float height = Mathf.Abs(current.y - dragStart.y);
@@ -206,25 +305,10 @@ public class SelectionManager : MonoBehaviour
 
         GUI.color = new Color(0.2f, 1f, 0.5f, 0.95f);
 
-        GUI.DrawTexture(
-            new Rect(x, y, width, 2),
-            Texture2D.whiteTexture
-        );
-
-        GUI.DrawTexture(
-            new Rect(x, y + height - 2, width, 2),
-            Texture2D.whiteTexture
-        );
-
-        GUI.DrawTexture(
-            new Rect(x, y, 2, height),
-            Texture2D.whiteTexture
-        );
-
-        GUI.DrawTexture(
-            new Rect(x + width - 2, y, 2, height),
-            Texture2D.whiteTexture
-        );
+        GUI.DrawTexture(new Rect(x, y, width, 2), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(x, y + height - 2, width, 2), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(x, y, 2, height), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(x + width - 2, y, 2, height), Texture2D.whiteTexture);
 
         GUI.color = oldColor;
     }
