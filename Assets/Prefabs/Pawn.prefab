@@ -180,6 +180,7 @@ MonoBehaviour:
   maxHealth: 100
   damage: 0
   armor: 0
+  densityBonus: 0
 --- !u!114 &7871481133007679167
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -194,9 +195,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   unitRole: 0
   moveSpeed: 3
-  interactRange: 1.2
-  chopInterval: 1.2
+  interactRange: 1.5
+  chopInterval: 3
   chopDamage: 1
+  separationRadius: 0.55
+  separationStrength: 1.4
 --- !u!95 &203143749826103977
 Animator:
   serializedVersion: 5

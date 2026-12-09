@@ -42,6 +42,9 @@ public class UnitCombat : MonoBehaviour
 
     // Thuộc tính giúp UnitSelection biết lính đang bận chiến đấu hay không
     public bool IsInCombat => currentTarget != null && !currentTarget.IsDead;
+    private System.Collections.Generic.List<Vector2> chasePath = new System.Collections.Generic.List<Vector2>();
+    private int chaseWaypointIndex = 0;
+    private float repathTimer = 0f;
 
     void Awake()
     {
@@ -102,22 +105,26 @@ public class UnitCombat : MonoBehaviour
     private void EngageTarget()
     {
         float distance = Vector2.Distance(transform.position, currentTarget.transform.position);
-        FaceTarget(currentTarget.transform.position);
+        UnitSelection mover = GetComponent<UnitSelection>();
 
         if (distance > attackRange)
         {
-            // Đang chạy đuổi theo địch -> State = 1 (Run)
             SetAnimState(UnitAnimState.Run);
 
-            transform.position = Vector2.MoveTowards(
-                transform.position,
-                currentTarget.transform.position,
-                chaseSpeed * Time.deltaTime
-            );
+            if (mover != null)
+            {
+                mover.FollowCombatDestination(currentTarget.transform.position, chaseSpeed);
+            }
+            else
+            {
+                FaceTarget(currentTarget.transform.position);
+                transform.position = Vector2.MoveTowards(transform.position, currentTarget.transform.position, chaseSpeed * Time.deltaTime);
+            }
         }
         else
         {
-            // Đã vào tầm đánh -> State = 2 (Action1)
+            if (mover != null) mover.StopMoving();
+            FaceTarget(currentTarget.transform.position);
             SetAnimState(UnitAnimState.Action1);
 
             if (cooldownTimer >= attackCooldown)
@@ -192,10 +199,15 @@ public class UnitCombat : MonoBehaviour
 
     private void FaceTarget(Vector3 targetPos)
     {
-        if (targetPos.x < transform.position.x)
-            transform.localScale = new Vector3(-Mathf.Abs(transform.localScale.x), transform.localScale.y, transform.localScale.z);
-        else if (targetPos.x > transform.position.x)
-            transform.localScale = new Vector3(Mathf.Abs(transform.localScale.x), transform.localScale.y, transform.localScale.z);
+        SpriteRenderer sr = GetComponent<SpriteRenderer>();
+        if (sr != null)
+        {
+            if (transform.localScale.x < 0)
+                transform.localScale = new Vector3(Mathf.Abs(transform.localScale.x), transform.localScale.y, transform.localScale.z);
+
+            if (Mathf.Abs(targetPos.x - transform.position.x) > 0.01f)
+                sr.flipX = targetPos.x < transform.position.x;
+        }
     }
 
     void OnDrawGizmosSelected()
